@@ -1,0 +1,6 @@
+{
+  "name": "Lumen Assistant",
+  "description": "An intelligent AI assistant for writing, coding, research, and multimodal analysis with live web grounding and synced conversation history.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

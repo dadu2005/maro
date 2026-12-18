@@ -1,0 +1,248 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile metadata stored under the owner's private subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User's verified email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional avatar URL.",
+          "maxLength": 1024
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "An AI assistant conversation thread owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the thread owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short conversation title.",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "mode": {
+          "type": "string",
+          "description": "Assistant mode for this thread.",
+          "enum": ["general", "writing", "coding", "research", "custom"]
+        },
+        "systemPrompt": {
+          "type": "string",
+          "description": "Custom or preset system instruction.",
+          "maxLength": 4000
+        },
+        "thinkingLevel": {
+          "type": "string",
+          "description": "Reasoning depth setting.",
+          "enum": ["low", "medium", "high"]
+        },
+        "webSearch": {
+          "type": "boolean",
+          "description": "Whether live web search grounding is enabled."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Number of messages in the thread."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "description": "Brief preview of the latest message.",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "mode",
+        "systemPrompt",
+        "thinkingLevel",
+        "webSearch",
+        "messageCount",
+        "lastMessagePreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A single message inside a user's conversation thread.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the thread owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "threadId": {
+          "type": "string",
+          "description": "Parent thread document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Sender role.",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text content in Markdown.",
+          "maxLength": 60000
+        },
+        "attachments": {
+          "type": "array",
+          "description": "Metadata list of attached files (names and MIME types only, max 4)."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Grounded web citation links returned by search (max 15)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "threadId",
+        "role",
+        "content",
+        "attachments",
+        "sources",
+        "createdAt"
+      ]
+    },
+    "AssistantPreset": {
+      "title": "AssistantPreset",
+      "description": "A saved custom assistant instruction preset owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the preset owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Preset name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "description": "Short summary of what this preset helps with.",
+          "maxLength": 240
+        },
+        "systemPrompt": {
+          "type": "string",
+          "description": "System instruction applied when using this preset.",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "thinkingLevel": {
+          "type": "string",
+          "description": "Default reasoning depth for this preset.",
+          "enum": ["low", "medium", "high"]
+        },
+        "webSearch": {
+          "type": "boolean",
+          "description": "Default web search setting for this preset."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update server timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "description",
+        "systemPrompt",
+        "thinkingLevel",
+        "webSearch",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile PII strictly readable and writable only by the owner."
+    },
+    "/users/{userId}/threads/{threadId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "User-owned AI assistant conversation threads."
+    },
+    "/users/{userId}/threads/{threadId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's conversation thread."
+    },
+    "/users/{userId}/presets/{presetId}": {
+      "schema": { "$ref": "#/entities/AssistantPreset" },
+      "description": "User-saved custom assistant instruction presets."
+    }
+  }
+}

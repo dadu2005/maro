@@ -1,0 +1,270 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Entity Validators
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatThread(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'mode', 'systemPrompt', 'thinkingLevel',
+          'webSearch', 'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'mode', 'systemPrompt', 'thinkingLevel',
+          'webSearch', 'messageCount', 'lastMessagePreview', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.mode is string
+        && data.mode in ['general', 'writing', 'coding', 'research', 'custom']
+        && data.systemPrompt is string
+        && data.systemPrompt.size() <= 4000
+        && data.thinkingLevel is string
+        && data.thinkingLevel in ['low', 'medium', 'high']
+        && data.webSearch is bool
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.lastMessagePreview is string
+        && data.lastMessagePreview.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttachmentList(attachments) {
+      return attachments is list
+        && attachments.size() <= 4
+        && (
+          attachments.size() == 0 || (
+            attachments[0] is map
+            && attachments[0].keys().hasAll(['name', 'mimeType'])
+            && attachments[0].keys().hasOnly(['name', 'mimeType'])
+            && attachments[0].name is string
+            && attachments[0].name.size() >= 1
+            && attachments[0].name.size() <= 200
+            && attachments[0].mimeType is string
+            && attachments[0].mimeType.size() >= 1
+            && attachments[0].mimeType.size() <= 100
+          )
+        );
+    }
+
+    function isValidSourceList(sources) {
+      return sources is list
+        && sources.size() <= 15
+        && (
+          sources.size() == 0 || (
+            sources[0] is map
+            && sources[0].keys().hasAll(['title', 'url'])
+            && sources[0].keys().hasOnly(['title', 'url'])
+            && sources[0].title is string
+            && sources[0].title.size() <= 300
+            && sources[0].url is string
+            && sources[0].url.size() >= 1
+            && sources[0].url.size() <= 1000
+          )
+        );
+    }
+
+    function isValidChatMessage(data, userId, threadId) {
+      return data.keys().hasAll([
+          'ownerId', 'threadId', 'role', 'content', 'attachments', 'sources', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'threadId', 'role', 'content', 'attachments', 'sources', 'createdAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.threadId is string
+        && data.threadId == threadId
+        && data.role is string
+        && data.role in ['user', 'assistant']
+        && data.content is string
+        && data.content.size() <= 60000
+        && isValidAttachmentList(data.attachments)
+        && isValidSourceList(data.sources)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAssistantPreset(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'description', 'systemPrompt', 'thinkingLevel',
+          'webSearch', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'description', 'systemPrompt', 'thinkingLevel',
+          'webSearch', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && data.description is string
+        && data.description.size() <= 240
+        && data.systemPrompt is string
+        && data.systemPrompt.size() >= 1
+        && data.systemPrompt.size() <= 4000
+        && data.thinkingLevel is string
+        && data.thinkingLevel in ['low', 'medium', 'high']
+        && data.webSearch is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Private User Profile (PII isolated)
+    match /users/{userId}/private/profile {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt']);
+      allow delete: if isValidId(userId) && isVerifiedOwner(userId);
+    }
+
+    // 2. Conversation Threads
+    match /users/{userId}/threads/{threadId} {
+      allow get: if isValidId(userId) && isValidId(threadId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isValidId(threadId)
+        && isVerifiedOwner(userId)
+        && isValidChatThread(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidId(threadId)
+        && isVerifiedOwner(userId)
+        && isValidChatThread(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'systemPrompt', 'thinkingLevel', 'webSearch', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['title', 'messageCount', 'lastMessagePreview', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['messageCount', 'lastMessagePreview', 'updatedAt'])
+        );
+      allow delete: if isValidId(userId) && isValidId(threadId) && isVerifiedOwner(userId);
+
+      // 3. Thread Messages (Master Gate checks parent thread exists & belongs to owner atomically)
+      match /messages/{messageId} {
+        allow get: if isValidId(userId)
+          && isValidId(threadId)
+          && isValidId(messageId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId)/threads/$(threadId));
+        allow list: if isValidId(userId)
+          && isValidId(threadId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && existing().threadId == threadId;
+        allow create: if isValidId(userId)
+          && isValidId(threadId)
+          && isValidId(messageId)
+          && isVerifiedOwner(userId)
+          && isValidChatMessage(incoming(), userId, threadId)
+          && incoming().createdAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId)/threads/$(threadId))
+          && getAfter(/databases/$(database)/documents/users/$(userId)/threads/$(threadId)).data.ownerId == request.auth.uid;
+        allow update: if isValidId(userId)
+          && isValidId(threadId)
+          && isValidId(messageId)
+          && isVerifiedOwner(userId)
+          && isValidChatMessage(incoming(), userId, threadId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().threadId == existing().threadId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['content', 'sources']);
+        allow delete: if isValidId(userId) && isValidId(threadId) && isValidId(messageId) && isVerifiedOwner(userId);
+      }
+    }
+
+    // 4. Custom Assistant Presets
+    match /users/{userId}/presets/{presetId} {
+      allow get: if isValidId(userId) && isValidId(presetId) && isOwner(userId);
+      allow list: if isValidId(userId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+      allow create: if isValidId(userId)
+        && isValidId(presetId)
+        && isVerifiedOwner(userId)
+        && isValidAssistantPreset(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidId(presetId)
+        && isVerifiedOwner(userId)
+        && isValidAssistantPreset(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'systemPrompt', 'thinkingLevel', 'webSearch', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(presetId) && isVerifiedOwner(userId);
+    }
+  }
+}
